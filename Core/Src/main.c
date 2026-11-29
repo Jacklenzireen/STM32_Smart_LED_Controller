@@ -51,6 +51,7 @@ TIM_HandleTypeDef htim2;
 TIM_HandleTypeDef htim3;
 
 UART_HandleTypeDef huart1;
+DMA_HandleTypeDef hdma_usart1_tx;
 
 /* USER CODE BEGIN PV */
 volatile uint8_t buttonInterruptFlag = 0;
@@ -69,11 +70,13 @@ char uartBuffer[100];
 uint8_t spiData[] = {0xA5, 0x5A, 0x01, 0x02};
 uint32_t lastSpiTransmitTime = 0;
 #define SPI_TRANSMIT_INTERVAL 1000U
+volatile uint8_t uartTxComplete = 1;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
 static void MX_TIM2_Init(void);
 static void MX_TIM3_Init(void);
 static void MX_ADC1_Init(void);
@@ -130,6 +133,7 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_TIM2_Init();
   MX_TIM3_Init();
   MX_ADC1_Init();
@@ -193,7 +197,9 @@ int main(void)
 
 	          adcMillivolts = (adcValue * 3300U) / 4095U;
 
-	          if ((HAL_GetTick() - lastUartTransmitTime) >= UART_TRANSMIT_INTERVAL)
+	          /* UART transmission using DMA */
+	          if ((HAL_GetTick() - lastUartTransmitTime) >= UART_TRANSMIT_INTERVAL
+	              && uartTxComplete == 1)
 	          {
 	              lastUartTransmitTime = HAL_GetTick();
 
@@ -203,8 +209,13 @@ int main(void)
 	                       (unsigned long)(adcMillivolts / 1000U),
 	                       (unsigned long)(adcMillivolts % 1000U));
 
-	              HAL_UART_Transmit(&huart1, (uint8_t *)uartBuffer,
-	                                strlen(uartBuffer), HAL_MAX_DELAY);
+	              uartTxComplete = 0;
+
+	              if (HAL_UART_Transmit_DMA(&huart1, (uint8_t *)uartBuffer,
+	                                        strlen(uartBuffer)) != HAL_OK)
+	              {
+	                  uartTxComplete = 1;
+	              }
 	          }
 	      }
 	  }
@@ -513,6 +524,22 @@ static void MX_USART1_UART_Init(void)
 }
 
 /**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA1_Channel4_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Channel4_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Channel4_IRQn);
+
+}
+
+/**
   * @brief GPIO Initialization Function
   * @param None
   * @retval None
@@ -652,6 +679,13 @@ static void ScanI2CDevices(void)
 
         HAL_UART_Transmit(&huart1, (uint8_t *)uartBuffer,
                           strlen(uartBuffer), HAL_MAX_DELAY);
+    }
+}
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART1)
+    {
+        uartTxComplete = 1;
     }
 }
 /* USER CODE END 4 */
