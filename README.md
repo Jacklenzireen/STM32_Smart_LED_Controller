@@ -1,23 +1,31 @@
-Lesson 3.2 – I²C Communication and Device Scanner
+ Lesson 3.4 – UART Communication Using DMA
 
-Objective: Configure the STM32F103C8T6 to communicate with external I²C devices and scan the I²C bus for connected devices.
+Implemented UART transmission using Direct Memory Access (DMA) with the STM32F103C8T6 Blue Pill and STM32 HAL.
 
-Configuration:
-- Peripheral: I2C1
-- SCL: PB6
-- SDA: PB7
-- Communication speed: 100 kHz
-- Addressing mode: 7-bit
-- UART output: USART1 (115200 baud)
+DMA Configuration:
+- DMA request: USART1_TX.
+- Direction: Memory to Peripheral.
+- Mode: Normal.
+- Priority: Low.
+- Memory Increment: Enabled.
+- Peripheral Increment: Disabled.
+- Memory Data Width: Byte.
+- Peripheral Data Width: Byte.
 
 Implementation:
-- Configured I²C1 using STM32CubeMX.
-- Implemented an I²C device scanner using `HAL_I2C_IsDeviceReady()`.
-- Scanned device addresses from `0x08` to `0x77`.
-- Displayed detected device addresses through UART.
-- Used `snprintf()` and `HAL_UART_Transmit()` for serial reporting.
+- Configured DMA for USART1 transmission.
+- Used `HAL_UART_Transmit_DMA()` to transmit data without requiring the CPU to manage each byte.
+- Implemented `HAL_UART_TxCpltCallback()` to detect transmission completion.
+- Added a `uartTxComplete` flag to prevent the UART buffer from being overwritten while DMA is transmitting.
+- Integrated DMA transmission with the existing ADC monitoring system.
+- Maintained periodic UART transmission using `HAL_GetTick()`.
 
-Build Status: Successful – 0 errors, 0 warnings.
+Key Concepts Learned:
+- Direct Memory Access (DMA).
+- Background data transfer.
+- UART and DMA integration.
+- DMA transmission completion callbacks.
+- Safe buffer management during asynchronous transmission.
 
-
-Key Learning: Understanding I²C master communication, 7-bit device addressing, device detection, and UART-based debugging.
+Validation:
+Project builds successfully with 0 errors and 0 warnings.
