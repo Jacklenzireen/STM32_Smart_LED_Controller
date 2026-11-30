@@ -71,6 +71,9 @@ uint8_t spiData[] = {0xA5, 0x5A, 0x01, 0x02};
 uint32_t lastSpiTransmitTime = 0;
 #define SPI_TRANSMIT_INTERVAL 1000U
 volatile uint8_t uartTxComplete = 1;
+uint8_t uartRxData;
+volatile uint8_t uartRxFlag = 0;
+volatile uint8_t uartCommand = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -149,6 +152,7 @@ int main(void)
   I2C_Scan();
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_SET);
   ScanI2CDevices();
+  HAL_UART_Receive_IT(&huart1, &uartRxData, 1);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -158,6 +162,36 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	  /* Process received UART commands */
+	  if (uartRxFlag == 1)
+	  {
+	      uint8_t command = uartCommand;
+
+	      uartRxFlag = 0;
+
+	      switch (command)
+	      {
+	          case '1':
+	              /* Turn LED ON */
+	              HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+	              break;
+
+	          case '0':
+	              /* Turn LED OFF */
+	              HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+	              break;
+
+	          case 'B':
+	              /* Set PWM brightness to 50% */
+	              pwmBrightness = 50;
+	              setLedBrightness(pwmBrightness);
+	              break;
+
+	          default:
+	              /* Ignore unknown commands */
+	              break;
+	      }
+	  }
 	  /* Non-blocking SPI transmission */
 	  if ((HAL_GetTick() - lastSpiTransmitTime) >= SPI_TRANSMIT_INTERVAL)
 	  {
@@ -596,7 +630,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
     if (htim->Instance == TIM2)
     {
-        HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
+        /* TIM2 interrupt handled here */
     }
 }
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
@@ -688,6 +722,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
         uartTxComplete = 1;
     }
 }
+
 /* USER CODE END 4 */
 
 /**
