@@ -1,31 +1,24 @@
- Lesson 3.4 – UART Communication Using DMA
+  Lesson 3.5 – UART Reception Using Interrupts
 
-Implemented UART transmission using Direct Memory Access (DMA) with the STM32F103C8T6 Blue Pill and STM32 HAL.
+Objective: Receive commands from a PC through USART1 and control the onboard LED and PWM brightness.
 
-DMA Configuration:
-- DMA request: USART1_TX.
-- Direction: Memory to Peripheral.
-- Mode: Normal.
-- Priority: Low.
-- Memory Increment: Enabled.
-- Peripheral Increment: Disabled.
-- Memory Data Width: Byte.
-- Peripheral Data Width: Byte.
+Configuration:
+- USART1 RX: PA10
+- USART1 TX: PA9
+- Baud rate: 115200
+- Data bits: 8
+- Parity: None
+- Stop bits: 1
+- USART1 global interrupt: Enabled
 
-Implementation:
-- Configured DMA for USART1 transmission.
-- Used `HAL_UART_Transmit_DMA()` to transmit data without requiring the CPU to manage each byte.
-- Implemented `HAL_UART_TxCpltCallback()` to detect transmission completion.
-- Added a `uartTxComplete` flag to prevent the UART buffer from being overwritten while DMA is transmitting.
-- Integrated DMA transmission with the existing ADC monitoring system.
-- Maintained periodic UART transmission using `HAL_GetTick()`.
+Implemented features:
+- `HAL_UART_Receive_IT()` starts interrupt-based UART reception.
+- `HAL_UART_RxCpltCallback()` processes received bytes and restarts reception.
+- Command `1`: Turns the onboard PC13 LED ON.
+- Command `0`: Turns the onboard PC13 LED OFF.
+- Command `B`: Sets TIM3 PWM brightness to 50%.
+- Main loop processes received commands without continuously polling UART.
 
-Key Concepts Learned:
-- Direct Memory Access (DMA).
-- Background data transfer.
-- UART and DMA integration.
-- DMA transmission completion callbacks.
-- Safe buffer management during asynchronous transmission.
+Build Status: Successful – 0 errors, 0 warnings.
 
-Validation:
-Project builds successfully with 0 errors and 0 warnings.
+Skills Practised: UART communication, interrupts, callback functions, command processing, GPIO control, PWM control, and DMA integration.
