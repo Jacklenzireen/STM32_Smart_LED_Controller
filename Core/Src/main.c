@@ -71,9 +71,11 @@ uint8_t spiData[] = {0xA5, 0x5A, 0x01, 0x02};
 uint32_t lastSpiTransmitTime = 0;
 #define SPI_TRANSMIT_INTERVAL 1000U
 volatile uint8_t uartTxComplete = 1;
+#define UART_RX_BUFFER_SIZE 64
 uint8_t uartRxData;
-volatile uint8_t uartRxFlag = 0;
-volatile uint8_t uartCommand = 0;
+volatile uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
+volatile uint16_t uartRxHead = 0;
+volatile uint16_t uartRxTail = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -162,12 +164,12 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  /* Process received UART commands */
-	  if (uartRxFlag == 1)
+	  /* Process received UART data */
+	  if (uartRxTail != uartRxHead)
 	  {
-	      uint8_t command = uartCommand;
+	      uint8_t command = uartRxBuffer[uartRxTail];
 
-	      uartRxFlag = 0;
+	      uartRxTail = (uartRxTail + 1U) % UART_RX_BUFFER_SIZE;
 
 	      switch (command)
 	      {
@@ -715,11 +717,20 @@ static void ScanI2CDevices(void)
                           strlen(uartBuffer), HAL_MAX_DELAY);
     }
 }
-void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
     if (huart->Instance == USART1)
     {
-        uartTxComplete = 1;
+        uint16_t nextHead =
+            (uartRxHead + 1U) % UART_RX_BUFFER_SIZE;
+
+        if (nextHead != uartRxTail)
+        {
+            uartRxBuffer[uartRxHead] = uartRxData;
+            uartRxHead = nextHead;
+        }
+
+        HAL_UART_Receive_IT(&huart1, &uartRxData, 1);
     }
 }
 
