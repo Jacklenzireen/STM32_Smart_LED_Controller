@@ -1,24 +1,37 @@
-  Lesson 3.5 – UART Reception Using Interrupts
+ Lesson 3.6 – UART Reception Using a Ring Buffer
 
-Objective: Receive commands from a PC through USART1 and control the onboard LED and PWM brightness.
+Objective
+Improve UART interrupt-based reception by using a ring buffer to store incoming data until the main loop is ready to process it.
 
-Configuration:
-- USART1 RX: PA10
-- USART1 TX: PA9
+Configuration
+- UART peripheral: USART1
+- TX pin: PA9
+- RX pin: PA10
 - Baud rate: 115200
-- Data bits: 8
-- Parity: None
-- Stop bits: 1
-- USART1 global interrupt: Enabled
+- Data format: 8 data bits, no parity, 1 stop bit (8N1)
+- Reception method: Interrupt-based
+- Ring buffer size: 64 bytes (63 usable characters)
 
-Implemented features:
-- `HAL_UART_Receive_IT()` starts interrupt-based UART reception.
-- `HAL_UART_RxCpltCallback()` processes received bytes and restarts reception.
-- Command `1`: Turns the onboard PC13 LED ON.
-- Command `0`: Turns the onboard PC13 LED OFF.
-- Command `B`: Sets TIM3 PWM brightness to 50%.
-- Main loop processes received commands without continuously polling UART.
+Implementation
+- Created a 64-byte UART receive buffer.
+- Added `uartRxHead` and `uartRxTail` to track incoming and processed data.
+- Used `HAL_UART_Receive_IT()` to receive one byte at a time.
+- Updated `HAL_UART_RxCpltCallback()` to store received bytes in the ring buffer and restart reception.
+- Processed queued commands in the main loop without blocking.
+ 
+ Supported Commands
 
-Build Status: Successful – 0 errors, 0 warnings.
+| Command |        Action                    |
 
-Skills Practised: UART communication, interrupts, callback functions, command processing, GPIO control, PWM control, and DMA integration.
+| 1       | Turn the onboard PC13 LED ON     |
+| 0       | Turn the onboard PC13 LED OFF    |
+| B       | Set PWM brightness on PA6 to 50% |
+
+ Important Notes
+- The ring buffer prevents incoming commands from being overwritten while the main loop is busy.
+- One buffer position is reserved to distinguish between a full and empty buffer.
+- New incoming data is discarded if the buffer is full.
+- PC13 is an active-low LED output.
+  
+ Build Status
+Successfully compiled in STM32CubeIDE with *0 errors and 0 warnings*
