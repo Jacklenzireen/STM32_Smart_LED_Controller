@@ -76,6 +76,7 @@ uint8_t uartRxData;
 volatile uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
 volatile uint16_t uartRxHead = 0;
 volatile uint16_t uartRxTail = 0;
+volatile uint32_t uartRxOverflowCount = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -728,6 +729,10 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         {
             uartRxBuffer[uartRxHead] = uartRxData;
             uartRxHead = nextHead;
+        }
+        else
+        {
+            uartRxOverflowCount++;
         }
 
         HAL_UART_Receive_IT(&huart1, &uartRxData, 1);
