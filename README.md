@@ -18,6 +18,13 @@ Implementation
 - Used `HAL_UART_Receive_IT()` to receive one byte at a time.
 - Updated `HAL_UART_RxCpltCallback()` to store received bytes in the ring buffer and restart reception.
 - Processed queued commands in the main loop without blocking.
+  
+   Buffer Overflow Monitoring
+
+- Added `uartRxOverflowCount` to monitor discarded UART characters.
+- When the ring buffer is full, incoming characters are discarded instead of overwriting unread data.
+- Each discarded character increments the overflow counter.
+- This provides visibility into communication data loss and helps identify buffer capacity or processing-speed issues.
  
  Supported Commands
 
