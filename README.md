@@ -1,44 +1,50 @@
- Lesson 3.6 – UART Reception Using a Ring Buffer
+Lesson 3.7 – UART Command Parser and Feedback
 
-Objective
-Improve UART interrupt-based reception by using a ring buffer to store incoming data until the main loop is ready to process it.
+Objective: 
+Implement a text-based UART command parser that receives complete commands through UART interrupts and a ring buffer, processes them, validates input and provides feedback using UART DMA.
 
-Configuration
-- UART peripheral: USART1
-- TX pin: PA9
-- RX pin: PA10
-- Baud rate: 115200
-- Data format: 8 data bits, no parity, 1 stop bit (8N1)
-- Reception method: Interrupt-based
-- Ring buffer size: 64 bytes (63 usable characters)
+Implemented Features:
 
-Implementation
-- Created a 64-byte UART receive buffer.
-- Added `uartRxHead` and `uartRxTail` to track incoming and processed data.
-- Used `HAL_UART_Receive_IT()` to receive one byte at a time.
-- Updated `HAL_UART_RxCpltCallback()` to store received bytes in the ring buffer and restart reception.
-- Processed queued commands in the main loop without blocking.
-  
-   Buffer Overflow Monitoring
+1. Text-Based Command Processing
+   - `LED ON` – Turns the onboard LED ON.
+   - `LED OFF` – Turns the onboard LED OFF.
+   - `PWM 25` – Sets PWM brightness to 25%.
+   - `PWM 50` – Sets PWM brightness to 50%.
+   - `PWM 75` – Sets PWM brightness to 75%.
+   - `PWM 100` – Sets PWM brightness to 100%.
 
-- Added `uartRxOverflowCount` to monitor discarded UART characters.
-- When the ring buffer is full, incoming characters are discarded instead of overwriting unread data.
-- Each discarded character increments the overflow counter.
-- This provides visibility into communication data loss and helps identify buffer capacity or processing-speed issues.
- 
- Supported Commands
+2. Command Parsing
+   - Uses `strcmp()` to compare complete LED commands.
+   - Uses `strncmp()` to identify PWM commands.
+   - Uses `strtol()` to convert PWM values from text into numbers.
 
-| Command |        Action                    |
+3. Input Validation
+   - Accepts PWM values between 0 and 100.
+   - Rejects invalid numeric input and values outside the permitted range.
+   - Detects command-buffer overflow and discards incomplete oversized commands.
 
-| 1       | Turn the onboard PC13 LED ON     |
-| 0       | Turn the onboard PC13 LED OFF    |
-| B       | Set PWM brightness on PA6 to 50% |
+4. UART Command Feedback
+   - Sends confirmation when LED commands are processed.
+   - Reports the selected PWM brightness.
+   - Returns error messages for invalid brightness values and unknown commands.
+   - Uses UART DMA for transmitting responses.
 
- Important Notes
-- The ring buffer prevents incoming commands from being overwritten while the main loop is busy.
-- One buffer position is reserved to distinguish between a full and empty buffer.
-- New incoming data is discarded if the buffer is full.
-- PC13 is an active-low LED output.
-  
- Build Status
-Successfully compiled in STM32CubeIDE with *0 errors and 0 warnings*
+Example Command Responses:
+
+| Command    | Expected response |
+|---         |---                |
+| `LED ON`   | LED turned ON |
+| `LED OFF`  | LED turned OFF |
+| `PWM 50`   | PWM brightness set to 50% |
+| `PWM 150`  | Error: brightness must be between 0 and 100 |
+| `ABC`      | Error: unknown command |
+
+Key Engineering Concepts:
+- UART interrupt-based reception.
+- Ring buffer communication.
+- C strings and string manipulation.
+- Command parsing and input validation.
+- UART DMA transmission.
+- Separation of communication handling and application logic.
+
+Build Verification:Successful compilation with 0 errors and 0 warnings.
