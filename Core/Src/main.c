@@ -23,6 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -77,6 +78,10 @@ volatile uint8_t uartRxBuffer[UART_RX_BUFFER_SIZE];
 volatile uint16_t uartRxHead = 0;
 volatile uint16_t uartRxTail = 0;
 volatile uint32_t uartRxOverflowCount = 0;
+#define UART_COMMAND_SIZE 32
+char uartCommandBuffer[UART_COMMAND_SIZE];
+uint8_t uartCommandIndex = 0;
+uint8_t uartCommandOverflow = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -92,6 +97,7 @@ static void MX_SPI1_Init(void);
 /* USER CODE BEGIN PFP */
 static void I2C_Scan(void);
 static void ScanI2CDevices(void);
+void processUartCommand(char *command);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -162,9 +168,7 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    /* USER CODE END WHILE */
-
-    /* USER CODE BEGIN 3 */
+	  /* USER CODE BIGIN 3 */
 	  /* Process received UART data */
 	  if (uartRxTail != uartRxHead)
 	  {
@@ -172,29 +176,34 @@ int main(void)
 
 	      uartRxTail = (uartRxTail + 1U) % UART_RX_BUFFER_SIZE;
 
-	      switch (command)
+	      /* Assemble complete UART commands */
+	      if (command == '\r' || command == '\n')
 	      {
-	          case '1':
-	              /* Turn LED ON */
-	              HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-	              break;
+	          if (uartCommandIndex > 0 && uartCommandOverflow == 0)
+	          {
+	              uartCommandBuffer[uartCommandIndex] = '\0';
 
-	          case '0':
-	              /* Turn LED OFF */
-	              HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
-	              break;
+	              processUartCommand(uartCommandBuffer);
+	          }
 
-	          case 'B':
-	              /* Set PWM brightness to 50% */
-	              pwmBrightness = 50;
-	              setLedBrightness(pwmBrightness);
-	              break;
-
-	          default:
-	              /* Ignore unknown commands */
-	              break;
+	          uartCommandIndex = 0;
+	          uartCommandOverflow = 0;
+	      }
+	      else if (uartCommandOverflow == 0)
+	      {
+	          if (uartCommandIndex < (UART_COMMAND_SIZE - 1))
+	          {
+	              uartCommandBuffer[uartCommandIndex] = (char)command;
+	              uartCommandIndex++;
+	          }
+	          else
+	          {
+	              uartCommandIndex = 0;
+	              uartCommandOverflow = 1;
+	          }
 	      }
 	  }
+
 	  /* Non-blocking SPI transmission */
 	  if ((HAL_GetTick() - lastSpiTransmitTime) >= SPI_TRANSMIT_INTERVAL)
 	  {
@@ -206,6 +215,8 @@ int main(void)
 
 	      HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, GPIO_PIN_SET);
 	  }
+
+	  /* Process button interrupt */
 	  if (buttonInterruptFlag == 1)
 	  {
 	      buttonCheckTime = HAL_GetTick();
@@ -227,42 +238,46 @@ int main(void)
 	          }
 	      }
 	  }
+
+	  /* Read ADC */
 	  HAL_ADC_Start(&hadc1);
+
 	  if (HAL_ADC_PollForConversion(&hadc1, 10) == HAL_OK)
+	  {
+	      adcValue = HAL_ADC_GetValue(&hadc1);
+
+	      adcMillivolts = (adcValue * 3300U) / 4095U;
+	  }
+
+	  /* UART transmission using DMA */
+	  if ((HAL_GetTick() - lastUartTransmitTime) >= UART_TRANSMIT_INTERVAL
+	      && uartTxComplete == 1)
+	  {
+	      lastUartTransmitTime = HAL_GetTick();
+
+	      snprintf(uartBuffer, sizeof(uartBuffer),
+	               "ADC Value: %lu | Voltage: %lu.%03lu V\r\n",
+	               (unsigned long)adcValue,
+	               (unsigned long)(adcMillivolts / 1000U),
+	               (unsigned long)(adcMillivolts % 1000U));
+
+	      uartTxComplete = 0;
+
+	      if (HAL_UART_Transmit_DMA(&huart1, (uint8_t *)uartBuffer,
+	                                strlen(uartBuffer)) != HAL_OK)
 	      {
-	          adcValue = HAL_ADC_GetValue(&hadc1);
-
-	          adcMillivolts = (adcValue * 3300U) / 4095U;
-
-	          /* UART transmission using DMA */
-	          if ((HAL_GetTick() - lastUartTransmitTime) >= UART_TRANSMIT_INTERVAL
-	              && uartTxComplete == 1)
-	          {
-	              lastUartTransmitTime = HAL_GetTick();
-
-	              snprintf(uartBuffer, sizeof(uartBuffer),
-	                       "ADC Value: %lu | Voltage: %lu.%03lu V\r\n",
-	                       (unsigned long)adcValue,
-	                       (unsigned long)(adcMillivolts / 1000U),
-	                       (unsigned long)(adcMillivolts % 1000U));
-
-	              uartTxComplete = 0;
-
-	              if (HAL_UART_Transmit_DMA(&huart1, (uint8_t *)uartBuffer,
-	                                        strlen(uartBuffer)) != HAL_OK)
-	              {
-	                  uartTxComplete = 1;
-	              }
-	          }
+	          uartTxComplete = 1;
 	      }
 	  }
+
   /* USER CODE END 3 */
 }
-
+}
 /**
   * @brief System Clock Configuration
   * @retval None
-  */
+  *
+  */ /* USER CODE BEGIN 4 */
 void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
@@ -303,7 +318,6 @@ void SystemClock_Config(void)
     Error_Handler();
   }
 }
-
 /**
   * @brief ADC1 Initialization Function
   * @param None
@@ -311,7 +325,6 @@ void SystemClock_Config(void)
   */
 static void MX_ADC1_Init(void)
 {
-
   /* USER CODE BEGIN ADC1_Init 0 */
 
   /* USER CODE END ADC1_Init 0 */
@@ -736,6 +749,79 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         }
 
         HAL_UART_Receive_IT(&huart1, &uartRxData, 1);
+    }
+}
+
+
+void processUartCommand(char *command)
+{
+    /* Turn LED ON */
+    if (strcmp(command, "LED ON") == 0)
+    {
+        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+
+        snprintf(uartBuffer, sizeof(uartBuffer),
+                 "LED turned ON\r\n");
+    }
+
+    /* Turn LED OFF */
+    else if (strcmp(command, "LED OFF") == 0)
+    {
+        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+
+        snprintf(uartBuffer, sizeof(uartBuffer),
+                 "LED turned OFF\r\n");
+    }
+
+    /* Process PWM brightness command */
+    else if (strncmp(command, "PWM ", 4) == 0)
+    {
+        char *endptr;
+        long brightness;
+
+        brightness = strtol(command + 4, &endptr, 10);
+
+        while (*endptr == ' ')
+        {
+            endptr++;
+        }
+
+        if (endptr != command + 4 &&
+            *endptr == '\0' &&
+            brightness >= 0 &&
+            brightness <= 100)
+        {
+            pwmBrightness = (uint8_t)brightness;
+
+            setLedBrightness(pwmBrightness);
+
+            snprintf(uartBuffer, sizeof(uartBuffer),
+                     "PWM brightness set to %d%%\r\n",
+                     pwmBrightness);
+        }
+        else
+        {
+            snprintf(uartBuffer, sizeof(uartBuffer),
+                     "Error: brightness must be between 0 and 100\r\n");
+        }
+    }
+    else
+    {
+        snprintf(uartBuffer, sizeof(uartBuffer),
+                 "Error: unknown command\r\n");
+    }
+
+    /* Send command response using UART DMA */
+    if (uartTxComplete == 1)
+    {
+        uartTxComplete = 0;
+
+        if (HAL_UART_Transmit_DMA(&huart1,
+                                  (uint8_t *)uartBuffer,
+                                  strlen(uartBuffer)) != HAL_OK)
+        {
+            uartTxComplete = 1;
+        }
     }
 }
 
